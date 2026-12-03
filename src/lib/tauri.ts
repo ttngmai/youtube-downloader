@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import type {
   AppError,
@@ -60,6 +61,14 @@ export async function revealInFolder(path: string): Promise<void> {
 
 export async function openFile(path: string): Promise<void> {
   await openPath(path);
+}
+
+export async function readClipboardText(): Promise<string> {
+  if (isTauri()) {
+    return readText();
+  }
+
+  return navigator.clipboard.readText();
 }
 
 export function toAppError(error: unknown): AppError {

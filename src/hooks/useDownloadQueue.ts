@@ -3,6 +3,7 @@ import type { DownloadOptions } from "@/types/download";
 import type { QueueItem } from "@/types/queue";
 import type { VideoInfo } from "@/types/video";
 import type { useDownload } from "@/hooks/useDownload";
+import { youtubeVideoKey } from "@/lib/youtube";
 
 type DownloadApi = Pick<ReturnType<typeof useDownload>, "start" | "cancel">;
 
@@ -107,20 +108,21 @@ export function useDownloadQueue(download: DownloadApi, listeners: QueueListener
   }, [updateItems]);
 
   function isActiveUrl(url: string): boolean {
-    const trimmed = url.trim();
+    const key = youtubeVideoKey(url);
     return items.some(
       (item) =>
-        item.url === trimmed &&
+        youtubeVideoKey(item.url) === key &&
         (item.status === "queued" || item.status === "downloading"),
     );
   }
 
   function enqueue(input: EnqueueInput): { ok: true; item: QueueItem } | { ok: false; reason: "duplicate" } {
     const url = input.url.trim();
+    const key = youtubeVideoKey(url);
     if (
       itemsRef.current.some(
         (item) =>
-          item.url === url &&
+          youtubeVideoKey(item.url) === key &&
           (item.status === "queued" || item.status === "downloading"),
       )
     ) {

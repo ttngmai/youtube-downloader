@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { Download, ListPlus, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/AppHeader";
@@ -13,8 +14,13 @@ import { useDownloadQueue } from "@/hooks/useDownloadQueue";
 import { usePersistedSettings } from "@/hooks/usePersistedSettings";
 import { useVideoInfo } from "@/hooks/useVideoInfo";
 import { useYtdlpUpdate } from "@/hooks/useYtdlpUpdate";
-import { isYouTubeUrl } from "@/lib/youtube";
-import { toCookieRequest, type CookieBrowser } from "@/types/download";
+import { fetchVideoInfo, readClipboardText, toAppError } from "@/lib/tauri";
+import { extractYouTubeUrls, isYouTubeUrl } from "@/lib/youtube";
+import {
+  toCookieRequest,
+  type CookieBrowser,
+  type DownloadOptions as DownloadOptionsValue,
+} from "@/types/download";
 
 function App() {
   const {
@@ -55,34 +61,148 @@ function App() {
     setCookieProfile,
   } = usePersistedSettings();
 
-  const fetching = infoStatus === "fetchingMetadata";
+  const [batching, setBatching] = useState(false);
+  const batchingRef = useRef(false);
+  const fetching = infoStatus === "fetchingMetadata" || batching;
   const queueBusy = queue.busy;
   const alreadyQueued = Boolean(video && queue.isActiveUrl(url));
   const canEnqueue = Boolean(video) && !alreadyQueued && !fetching;
 
   function handleUrlChange(nextUrl: string) {
+    const urls = extractYouTubeUrls(nextUrl);
+    if (urls.length > 1) {
+      updateUrl("");
+      void enqueueMany(urls);
+      return;
+    }
+
     updateUrl(nextUrl);
+  }
+
+  function currentDownloadOptions(targetUrl: string): DownloadOptionsValue {
+    return {
+      url: targetUrl,
+      mode,
+      quality,
+      audioFormat,
+      videoCodec,
+      outputDirectory,
+      cookies: toCookieRequest(cookieBrowser, cookieProfile),
+    };
+  }
+
+  async function enqueueMany(urls: string[]) {
+    if (batchingRef.current) {
+      toast.message("이미 여러 영상을 추가하는 중입니다.");
+      return;
+    }
+
+    batchingRef.current = true;
+    setBatching(true);
+    const cookies = toCookieRequest(cookieBrowser, cookieProfile);
+    const toastId = toast.loading(`1/${urls.length} 영상 정보를 확인하는 중...`);
+    let added = 0;
+    let duplicates = 0;
+    let failed = 0;
+    let firstFailure = "";
+
+    try {
+      for (const [index, target] of urls.entries()) {
+        toast.loading(`${index + 1}/${urls.length} 영상 정보를 확인하는 중...`, {
+          id: toastId,
+        });
+
+        try {
+          const info = await fetchVideoInfo(target, cookies);
+          const result = queue.enqueue({
+            url: target,
+            video: info,
+            options: currentDownloadOptions(target),
+          });
+          if (result.ok) {
+            added += 1;
+          } else {
+            duplicates += 1;
+          }
+        } catch (error) {
+          failed += 1;
+          if (!firstFailure) {
+            firstFailure = toAppError(error).message;
+          }
+        }
+      }
+    } finally {
+      batchingRef.current = false;
+      setBatching(false);
+    }
+
+    if (added > 0) {
+      const extra = [
+        duplicates > 0 ? `${duplicates}개는 이미 대기열에 있습니다.` : "",
+        failed > 0 ? `${failed}개는 정보를 불러오지 못했습니다.` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      toast.success(
+        extra
+          ? `${added}개를 대기열에 넣었습니다. ${extra}`
+          : `${added}개 영상을 대기열에 넣었습니다. 하나씩 받습니다.`,
+        { id: toastId },
+      );
+      return;
+    }
+
+    if (failed > 0) {
+      toast.error(firstFailure || "영상 정보를 불러오지 못했습니다.", { id: toastId });
+      return;
+    }
+
+    toast.message("이미 대기열에 있는 영상입니다.", { id: toastId });
+  }
+
+  async function acceptUrlText(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      toast.error("클립보드가 비어 있습니다.");
+      return;
+    }
+
+    const urls = extractYouTubeUrls(trimmed);
+    if (urls.length > 1) {
+      updateUrl("");
+      await enqueueMany(urls);
+      return;
+    }
+
+    const single = urls[0] ?? trimmed;
+    updateUrl(single);
+    const ok = await loadMetadata(single, toCookieRequest(cookieBrowser, cookieProfile));
+    if (ok) {
+      toast.success("영상 정보를 불러왔습니다.");
+    }
   }
 
   async function handlePaste() {
     try {
-      const text = (await navigator.clipboard.readText()).trim();
-      if (!text) {
+      await acceptUrlText(await readClipboardText());
+    } catch (error) {
+      const message = errorMessage(error, "");
+      if (/empty|not available/i.test(message)) {
         toast.error("클립보드가 비어 있습니다.");
         return;
       }
-
-      updateUrl(text);
-      const ok = await loadMetadata(text, toCookieRequest(cookieBrowser, cookieProfile));
-      if (ok) {
-        toast.success("영상 정보를 불러왔습니다.");
-      }
-    } catch {
       toast.error("클립보드를 읽을 수 없습니다.");
     }
   }
 
   async function handleSubmitUrl() {
+    const urls = extractYouTubeUrls(url);
+    if (urls.length > 1) {
+      updateUrl("");
+      await enqueueMany(urls);
+      return;
+    }
+
     const ok = await loadMetadata(url, toCookieRequest(cookieBrowser, cookieProfile));
     if (ok) {
       toast.success("영상 정보를 불러왔습니다.");
@@ -131,15 +251,7 @@ function App() {
     const result = queue.enqueue({
       url,
       video,
-        options: {
-        url,
-        mode,
-        quality,
-        audioFormat,
-        videoCodec,
-        outputDirectory,
-        cookies: toCookieRequest(cookieBrowser, cookieProfile),
-      },
+      options: currentDownloadOptions(url),
     });
 
     if (!result.ok) {
@@ -235,6 +347,9 @@ function App() {
           onUrlChange={handleUrlChange}
           onPaste={() => {
             void handlePaste();
+          }}
+          onPasteText={(text) => {
+            void acceptUrlText(text);
           }}
           onSubmit={() => {
             void handleSubmitUrl();

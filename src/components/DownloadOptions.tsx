@@ -1,4 +1,6 @@
-import { FolderOpen } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, FolderOpen } from "lucide-react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -86,21 +88,49 @@ export function DownloadOptions({
   onCookieProfileChange,
   onCookieProfileCommit,
 }: DownloadOptionsProps) {
+  const [open, setOpen] = useState(true);
   const available = summarizeAvailableFormats(formats);
   const selectedQualityMissing =
     Boolean(available) && !hasQualityOption(available, quality);
   const selectedCodecHeight = codecMaxHeight(available, videoCodec);
   const selectedCodecMissing = Boolean(available) && selectedCodecHeight === null;
+  const summary =
+    mode === "video"
+      ? `Video · ${VIDEO_QUALITY_LABELS[quality]} · ${VIDEO_CODEC_LABELS[videoCodec]}`
+      : `Audio · ${AUDIO_FORMAT_LABELS[audioFormat]}`;
 
   return (
     <Card className="shadow-sm">
-      <CardHeader>
-        <CardTitle>다운로드 설정</CardTitle>
-        <CardDescription>
-          포맷과 화질을 고르고 저장할 폴더를 지정하세요.
-        </CardDescription>
+      <CardHeader className={cn("-mt-(--card-spacing)", !open && "-mb-(--card-spacing)")}>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="download-options"
+          className={cn(
+            "flex w-full items-start justify-between gap-3 rounded-t-xl px-(--card-spacing) pt-(--card-spacing) text-left outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50",
+            open ? "pb-1" : "rounded-b-xl pb-(--card-spacing)",
+          )}
+          onClick={() => {
+            setOpen((current) => !current);
+          }}
+        >
+          <div className="flex min-w-0 flex-col gap-1">
+            <CardTitle>다운로드 설정</CardTitle>
+            <CardDescription className="truncate">
+              {open ? "포맷과 화질을 고르고 저장할 폴더를 지정하세요." : summary}
+            </CardDescription>
+          </div>
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              "mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+              open && "rotate-180",
+            )}
+          />
+        </button>
       </CardHeader>
-      <CardContent className="space-y-5">
+      {open ? (
+      <CardContent id="download-options" className="space-y-5">
         <div className="space-y-2">
           <Label>Format</Label>
           <ToggleGroup
@@ -299,6 +329,7 @@ export function DownloadOptions({
           </p>
         </div>
       </CardContent>
+      ) : null}
     </Card>
   );
 }

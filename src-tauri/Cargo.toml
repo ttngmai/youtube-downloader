@@ -22,6 +22,7 @@ tokio = { version = "1", features = ["process", "time", "io-util", "sync", "macr
 which = "7"
 tauri-plugin-dialog = "2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tauri-plugin-clipboard-manager = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
