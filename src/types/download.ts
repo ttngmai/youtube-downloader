@@ -34,6 +34,24 @@ export const DOWNLOAD_MODES = ["video", "audio"] as const;
 
 export type DownloadMode = (typeof DOWNLOAD_MODES)[number];
 
+export const COOKIE_BROWSERS = [
+  "none",
+  "chrome",
+  "safari",
+  "firefox",
+  "edge",
+  "brave",
+  "whale",
+  "chromium",
+] as const;
+
+export type CookieBrowser = (typeof COOKIE_BROWSERS)[number];
+
+export interface CookieSource {
+  browser: Exclude<CookieBrowser, "none">;
+  profile?: string;
+}
+
 export interface DownloadOptions {
   url: string;
   mode: DownloadMode;
@@ -41,6 +59,7 @@ export interface DownloadOptions {
   audioFormat?: AudioFormat;
   videoCodec?: VideoCodec;
   outputDirectory: string;
+  cookies?: CookieSource | null;
 }
 
 export interface DownloadResult {
@@ -84,6 +103,17 @@ export const VIDEO_CODEC_LABELS: Record<VideoCodec, string> = {
   avc1: "H.264",
 };
 
+export const COOKIE_BROWSER_LABELS: Record<CookieBrowser, string> = {
+  none: "사용 안 함",
+  chrome: "Chrome",
+  safari: "Safari",
+  firefox: "Firefox",
+  edge: "Edge",
+  brave: "Brave",
+  whale: "Whale",
+  chromium: "Chromium",
+};
+
 export const VIDEO_CODEC_NOTES: Record<VideoCodec, string> = {
   av1: "용량이 작고 고화질입니다. 팟플레이어/VLC에서는 잘 재생되지만, Windows 미디어 플레이어는 영상을 못 열 수 있습니다.",
   avc1: "Windows 기본 플레이어와 호환이 좋습니다. 같은 화질이면 파일이 더 크고, 4K는 없을 수 있습니다.",
@@ -111,4 +141,27 @@ export function isVideoCodec(value: string): value is VideoCodec {
 
 export function isDownloadMode(value: string): value is DownloadMode {
   return DOWNLOAD_MODES.includes(value as DownloadMode);
+}
+
+export function isCookieBrowser(value: string): value is CookieBrowser {
+  return COOKIE_BROWSERS.includes(value as CookieBrowser);
+}
+
+export function sanitizeCookieProfile(value: string): string {
+  return [...value]
+    .filter((char) => char !== ":" && char.charCodeAt(0) >= 32)
+    .join("")
+    .slice(0, 80);
+}
+
+export function toCookieRequest(
+  browser: CookieBrowser,
+  profile: string,
+): CookieSource | null {
+  if (browser === "none") {
+    return null;
+  }
+
+  const trimmed = profile.trim();
+  return trimmed ? { browser, profile: trimmed } : { browser };
 }

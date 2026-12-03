@@ -65,7 +65,9 @@ impl ProgressAggregator {
         if let Some(total) = total_bytes.filter(|value| *value > 0) {
             self.current_total = Some(total);
             self.current_downloaded = downloaded_bytes.unwrap_or_else(|| {
-                ((self.current_file_percent / 100.0) * total as f64).round().max(0.0) as u64
+                ((self.current_file_percent / 100.0) * total as f64)
+                    .round()
+                    .max(0.0) as u64
             });
         } else if let Some(downloaded) = downloaded_bytes {
             self.current_downloaded = downloaded;
@@ -95,8 +97,7 @@ impl ProgressAggregator {
     fn overall_percent(&self) -> f64 {
         let parts = self.expected_files.max(self.completed_files + 1).max(1);
         let current = (self.current_file_percent / 100.0).clamp(0.0, 1.0);
-        let equal_weight =
-            ((self.completed_files as f64 + current) / parts as f64) * DOWNLOAD_SPAN;
+        let equal_weight = ((self.completed_files as f64 + current) / parts as f64) * DOWNLOAD_SPAN;
 
         if let Some(current_total) = self.current_total {
             let downloaded = self.finished_bytes.saturating_add(self.current_downloaded);
@@ -177,9 +178,8 @@ fn parse_download_percent(line: &str) -> Option<LineEvent> {
         eta = parse_hms(token);
     }
 
-    let downloaded_bytes = total_bytes.map(|total| {
-        ((percent / 100.0) * total as f64).round().max(0.0) as u64
-    });
+    let downloaded_bytes =
+        total_bytes.map(|total| ((percent / 100.0) * total as f64).round().max(0.0) as u64);
 
     Some(LineEvent::Progress {
         percent: percent.min(100.0),
@@ -249,7 +249,10 @@ fn parse_size_token(input: &str) -> Option<(u64, &str)> {
     }
 
     let rest = input[num_end..].trim_start();
-    let unit: String = rest.chars().take_while(|ch| ch.is_ascii_alphabetic()).collect();
+    let unit: String = rest
+        .chars()
+        .take_while(|ch| ch.is_ascii_alphabetic())
+        .collect();
     if unit.is_empty() {
         return None;
     }
@@ -310,9 +313,7 @@ mod tests {
 
     #[test]
     fn parses_standard_progress_line() {
-        let events = interpret_line(
-            "[download]  45.2% of  12.34MiB at    1.23MiB/s ETA 00:08",
-        );
+        let events = interpret_line("[download]  45.2% of  12.34MiB at    1.23MiB/s ETA 00:08");
         match events.as_slice() {
             [LineEvent::Progress {
                 percent,
@@ -322,7 +323,10 @@ mod tests {
                 ..
             }] => {
                 assert!((percent - 45.2).abs() < f64::EPSILON);
-                assert_eq!(*total_bytes, Some((12.34_f64 * 1024.0 * 1024.0).round() as u64));
+                assert_eq!(
+                    *total_bytes,
+                    Some((12.34_f64 * 1024.0 * 1024.0).round() as u64)
+                );
                 assert!(speed.is_some());
                 assert_eq!(*eta, Some(8));
             }
@@ -332,9 +336,7 @@ mod tests {
 
     #[test]
     fn parses_estimated_size_and_completion() {
-        let estimated = interpret_line(
-            "[download]  12.3% of ~ 4.56MiB at  123.45KiB/s ETA 00:32",
-        );
+        let estimated = interpret_line("[download]  12.3% of ~ 4.56MiB at  123.45KiB/s ETA 00:32");
         assert!(matches!(
             estimated.as_slice(),
             [LineEvent::Progress { percent, .. }] if (*percent - 12.3).abs() < f64::EPSILON
@@ -357,24 +359,20 @@ mod tests {
             }]
         );
 
-        let merged = interpret_line(r#"[Merger] Merging formats into "C:\Videos\Me at the zoo.mp4""#);
-        assert!(
-            merged
-                .iter()
-                .any(|event| matches!(event, LineEvent::Destination { .. }))
-        );
-        assert!(
-            merged
-                .iter()
-                .any(|event| matches!(event, LineEvent::Processing { .. }))
-        );
+        let merged =
+            interpret_line(r#"[Merger] Merging formats into "C:\Videos\Me at the zoo.mp4""#);
+        assert!(merged
+            .iter()
+            .any(|event| matches!(event, LineEvent::Destination { .. })));
+        assert!(merged
+            .iter()
+            .any(|event| matches!(event, LineEvent::Processing { .. })));
     }
 
     #[test]
     fn parses_progress_with_fragment_suffix() {
-        let events = interpret_line(
-            "[download]  62.4% of ~  80.00MiB at  2.00MiB/s ETA 00:15 (frag 40/64)",
-        );
+        let events =
+            interpret_line("[download]  62.4% of ~  80.00MiB at  2.00MiB/s ETA 00:15 (frag 40/64)");
         assert!(matches!(
             events.as_slice(),
             [LineEvent::Progress { percent, .. }] if (*percent - 62.4).abs() < f64::EPSILON

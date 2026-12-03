@@ -1,10 +1,12 @@
 import {
   DEFAULT_OUTPUT_DIRECTORY,
   isAudioFormat,
+  isCookieBrowser,
   isDownloadMode,
   isVideoCodec,
   isVideoQuality,
   type AudioFormat,
+  type CookieBrowser,
   type DownloadMode,
   type VideoCodec,
   type VideoQuality,
@@ -18,6 +20,8 @@ export interface AppSettings {
   audioFormat: AudioFormat;
   videoCodec: VideoCodec;
   outputDirectory: string | null;
+  cookieBrowser: CookieBrowser;
+  cookieProfile: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -26,6 +30,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   audioFormat: "mp3",
   videoCodec: "av1",
   outputDirectory: null,
+  cookieBrowser: "none",
+  cookieProfile: "",
 };
 
 export function loadSettings(): AppSettings {
@@ -62,6 +68,8 @@ export function saveSettings(partial: Partial<AppSettings>): AppSettings {
     audioFormat: next.audioFormat,
     videoCodec: next.videoCodec,
     outputDirectory: next.outputDirectory,
+    cookieBrowser: next.cookieBrowser,
+    cookieProfile: next.cookieProfile,
   }));
 
   return next;
@@ -91,7 +99,25 @@ export function parseSettings(value: unknown): AppSettings {
         ? record.videoCodec
         : DEFAULT_SETTINGS.videoCodec,
     outputDirectory: parseOutputDirectory(record.outputDirectory),
+    cookieBrowser:
+      typeof record.cookieBrowser === "string" && isCookieBrowser(record.cookieBrowser)
+        ? record.cookieBrowser
+        : DEFAULT_SETTINGS.cookieBrowser,
+    cookieProfile: parseCookieProfile(record.cookieProfile),
   };
+}
+
+function parseCookieProfile(value: unknown): string {
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  const trimmed = value.trim().slice(0, 80);
+  if ([...trimmed].some((char) => char === ":" || char.charCodeAt(0) < 32)) {
+    return "";
+  }
+
+  return trimmed;
 }
 
 function parseOutputDirectory(value: unknown): string | null {

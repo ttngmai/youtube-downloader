@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import type {
   AppError,
+  CookieSource,
   DownloadOptions,
   DownloadResult,
 } from "@/types/download";
@@ -25,8 +26,14 @@ export const EVENTS = {
   downloadProgress: "download-progress",
 } as const;
 
-export async function fetchVideoInfo(url: string): Promise<VideoInfo> {
-  return invoke<VideoInfo>(COMMANDS.fetchVideoInfo, { url });
+export async function fetchVideoInfo(
+  url: string,
+  cookies?: CookieSource | null,
+): Promise<VideoInfo> {
+  return invoke<VideoInfo>(COMMANDS.fetchVideoInfo, {
+    url,
+    cookies: cookies ?? null,
+  });
 }
 
 export async function downloadVideo(

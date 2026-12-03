@@ -4,6 +4,7 @@ import { loadSettings, saveSettings, type AppSettings } from "@/lib/settings";
 import { DEFAULT_OUTPUT_DIRECTORY } from "@/types/download";
 import type {
   AudioFormat,
+  CookieBrowser,
   DownloadMode,
   VideoCodec,
   VideoQuality,
@@ -18,6 +19,8 @@ export function usePersistedSettings() {
   const [outputDirectory, setOutputDirectory] = useState(
     initial.outputDirectory ?? DEFAULT_OUTPUT_DIRECTORY,
   );
+  const [cookieBrowser, setCookieBrowser] = useState<CookieBrowser>(initial.cookieBrowser);
+  const [cookieProfile, setCookieProfile] = useState(initial.cookieProfile);
 
   useEffect(() => {
     if (initial.outputDirectory) {
@@ -46,6 +49,8 @@ export function usePersistedSettings() {
       quality,
       audioFormat,
       videoCodec,
+      cookieBrowser,
+      cookieProfile,
     };
 
     if (outputDirectory !== DEFAULT_OUTPUT_DIRECTORY) {
@@ -53,7 +58,7 @@ export function usePersistedSettings() {
     }
 
     saveSettings(next);
-  }, [mode, quality, audioFormat, videoCodec, outputDirectory]);
+  }, [mode, quality, audioFormat, videoCodec, outputDirectory, cookieBrowser, cookieProfile]);
 
   return {
     mode,
@@ -66,5 +71,9 @@ export function usePersistedSettings() {
     setAudioFormat,
     setVideoCodec,
     setOutputDirectory,
+    cookieBrowser,
+    cookieProfile,
+    setCookieBrowser,
+    setCookieProfile,
   };
 }

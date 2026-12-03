@@ -88,14 +88,10 @@ async fn read_version(binary: &Path) -> Result<String, AppError> {
 
 async fn fetch_latest_version() -> Result<String, AppError> {
     let client = http_client()?;
-    let response = client
-        .get(GITHUB_RELEASES)
-        .send()
-        .await
-        .map_err(|error| {
-            log::error!("failed to query yt-dlp releases: {error}");
-            AppError::update_failed()
-        })?;
+    let response = client.get(GITHUB_RELEASES).send().await.map_err(|error| {
+        log::error!("failed to query yt-dlp releases: {error}");
+        AppError::update_failed()
+    })?;
 
     if !response.status().is_success() {
         log::error!("yt-dlp releases returned {}", response.status());

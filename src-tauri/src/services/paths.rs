@@ -32,7 +32,10 @@ pub fn resolve_output_directory(app: &AppHandle, input: &str) -> Result<PathBuf,
 
     if !path.exists() {
         std::fs::create_dir_all(&path).map_err(|error| {
-            log::error!("failed to create output directory {}: {error}", path.display());
+            log::error!(
+                "failed to create output directory {}: {error}",
+                path.display()
+            );
             AppError::invalid_output_dir()
         })?;
     }

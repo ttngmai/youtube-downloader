@@ -1,5 +1,6 @@
 import { FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -19,16 +20,21 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   AUDIO_FORMAT_LABELS,
   AUDIO_FORMATS,
+  COOKIE_BROWSER_LABELS,
+  COOKIE_BROWSERS,
   VIDEO_CODEC_LABELS,
   VIDEO_CODEC_NOTES,
   VIDEO_CODECS,
   VIDEO_QUALITIES,
   VIDEO_QUALITY_LABELS,
   isAudioFormat,
+  isCookieBrowser,
   isDownloadMode,
   isVideoCodec,
   isVideoQuality,
+  sanitizeCookieProfile,
   type AudioFormat,
+  type CookieBrowser,
   type DownloadMode,
   type VideoCodec,
   type VideoQuality,
@@ -48,12 +54,17 @@ interface DownloadOptionsProps {
   videoCodec: VideoCodec;
   formats?: VideoFormat[] | null;
   outputDirectory: string;
+  cookieBrowser: CookieBrowser;
+  cookieProfile: string;
   disabled?: boolean;
   onModeChange: (mode: DownloadMode) => void;
   onQualityChange: (quality: VideoQuality) => void;
   onAudioFormatChange: (format: AudioFormat) => void;
   onVideoCodecChange: (codec: VideoCodec) => void;
   onPickFolder: () => void;
+  onCookieBrowserChange: (browser: CookieBrowser) => void;
+  onCookieProfileChange: (profile: string) => void;
+  onCookieProfileCommit: (profile: string) => void;
 }
 
 export function DownloadOptions({
@@ -63,12 +74,17 @@ export function DownloadOptions({
   videoCodec,
   formats,
   outputDirectory,
+  cookieBrowser,
+  cookieProfile,
   disabled = false,
   onModeChange,
   onQualityChange,
   onAudioFormatChange,
   onVideoCodecChange,
   onPickFolder,
+  onCookieBrowserChange,
+  onCookieProfileChange,
+  onCookieProfileCommit,
 }: DownloadOptionsProps) {
   const available = summarizeAvailableFormats(formats);
   const selectedQualityMissing =
@@ -234,6 +250,53 @@ export function DownloadOptions({
               폴더 선택
             </Button>
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="cookie-browser">YouTube 계정</Label>
+          <Select
+            value={cookieBrowser}
+            disabled={disabled}
+            onValueChange={(value) => {
+              if (isCookieBrowser(value)) {
+                onCookieBrowserChange(value);
+              }
+            }}
+          >
+            <SelectTrigger id="cookie-browser" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" align="start">
+              {COOKIE_BROWSERS.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {COOKIE_BROWSER_LABELS[item]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {cookieBrowser !== "none" ? (
+            <Input
+              id="cookie-profile"
+              value={cookieProfile}
+              disabled={disabled}
+              placeholder="프로필 이름 (기본 프로필이면 비워 두기)"
+              className="h-9"
+              onChange={(event) => {
+                onCookieProfileChange(sanitizeCookieProfile(event.target.value));
+              }}
+              onBlur={(event) => {
+                onCookieProfileCommit(sanitizeCookieProfile(event.target.value));
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+          ) : null}
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            멤버십 영상은 선택한 브라우저에 로그인된 YouTube 계정을 사용합니다. 쿠키 값은 저장하지 않습니다. macOS에서 Chrome을 쓰면 처음 한 번 키체인 접근을 허용하세요. 프로필이 여러 개면 Default 또는 Profile 1처럼 입력하세요.
+          </p>
         </div>
       </CardContent>
     </Card>

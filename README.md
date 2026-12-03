@@ -11,7 +11,7 @@ Windows와 macOS에서 설치해 쓰는 개인용 YouTube 다운로드 앱입니
 | Windows | NSIS 설치 프로그램 (`.exe`) | 실행 후 안내에 따라 설치 |
 | macOS 12+ | 디스크 이미지 (`.dmg`) | 앱을 `응용 프로그램`으로 끌어다 놓기 |
 
-설치본에는 `yt-dlp`, `ffmpeg`, `ffprobe`가 포함됩니다. 별도의 터미널 설치는 필요 없습니다.
+설치본에는 `yt-dlp`, `ffmpeg`, `ffprobe`, `deno`가 포함됩니다. 별도의 터미널 설치는 필요 없습니다. Deno는 로그인된 계정의 멤버십 영상을 해석할 때 사용합니다.
 
 macOS에서 “확인되지 않은 개발자” 경고가 나오면 Finder에서 앱을 우클릭한 뒤 **열기**를 선택하세요.
 
@@ -55,7 +55,7 @@ npm run build:macos     # .dmg
 - Windows: `src-tauri/target/release/bundle/nsis/`
 - macOS: `src-tauri/target/release/bundle/dmg/`
 
-`prepare:sidecars`는 현재 머신용 `yt-dlp` / `ffmpeg` / `ffprobe`를 `src-tauri/binaries/`에 받습니다. 이미 파일이 있으면 다시 받지 않습니다. 강제로 다시 받으려면 `node scripts/prepare-sidecars.mjs --force`를 실행하세요.
+`prepare:sidecars`는 현재 머신용 `yt-dlp` / `ffmpeg` / `ffprobe` / `deno`를 `src-tauri/binaries/`에 받습니다. 이미 파일이 있으면 다시 받지 않습니다. 강제로 다시 받으려면 `node scripts/prepare-sidecars.mjs --force`를 실행하세요.
 
 ## Recommended IDE Setup
 

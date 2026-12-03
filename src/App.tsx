@@ -13,6 +13,8 @@ import { useDownloadQueue } from "@/hooks/useDownloadQueue";
 import { usePersistedSettings } from "@/hooks/usePersistedSettings";
 import { useVideoInfo } from "@/hooks/useVideoInfo";
 import { useYtdlpUpdate } from "@/hooks/useYtdlpUpdate";
+import { isYouTubeUrl } from "@/lib/youtube";
+import { toCookieRequest, type CookieBrowser } from "@/types/download";
 
 function App() {
   const {
@@ -47,6 +49,10 @@ function App() {
     setAudioFormat,
     setVideoCodec,
     setOutputDirectory,
+    cookieBrowser,
+    cookieProfile,
+    setCookieBrowser,
+    setCookieProfile,
   } = usePersistedSettings();
 
   const fetching = infoStatus === "fetchingMetadata";
@@ -67,7 +73,7 @@ function App() {
       }
 
       updateUrl(text);
-      const ok = await loadMetadata(text);
+      const ok = await loadMetadata(text, toCookieRequest(cookieBrowser, cookieProfile));
       if (ok) {
         toast.success("영상 정보를 불러왔습니다.");
       }
@@ -77,10 +83,33 @@ function App() {
   }
 
   async function handleSubmitUrl() {
-    const ok = await loadMetadata();
+    const ok = await loadMetadata(url, toCookieRequest(cookieBrowser, cookieProfile));
     if (ok) {
       toast.success("영상 정보를 불러왔습니다.");
     }
+  }
+
+  function reloadMetadataForAccount(browser: CookieBrowser, profile: string) {
+    if (!isYouTubeUrl(url) || infoStatus === "idle" || infoStatus === "fetchingMetadata") {
+      return;
+    }
+
+    void loadMetadata(url, toCookieRequest(browser, profile));
+  }
+
+  function handleCookieBrowserChange(browser: CookieBrowser) {
+    setCookieBrowser(browser);
+    reloadMetadataForAccount(browser, cookieProfile);
+  }
+
+  function handleCookieProfileCommit(profile: string) {
+    const next = profile.trim();
+    setCookieProfile(next);
+    if (next === cookieProfile.trim()) {
+      return;
+    }
+
+    reloadMetadataForAccount(cookieBrowser, next);
   }
 
   async function handlePickFolder() {
@@ -102,13 +131,14 @@ function App() {
     const result = queue.enqueue({
       url,
       video,
-      options: {
+        options: {
         url,
         mode,
         quality,
         audioFormat,
         videoCodec,
         outputDirectory,
+        cookies: toCookieRequest(cookieBrowser, cookieProfile),
       },
     });
 
@@ -222,6 +252,8 @@ function App() {
           videoCodec={videoCodec}
           formats={video?.formats}
           outputDirectory={outputDirectory}
+          cookieBrowser={cookieBrowser}
+          cookieProfile={cookieProfile}
           onModeChange={setMode}
           onQualityChange={setQuality}
           onAudioFormatChange={setAudioFormat}
@@ -229,6 +261,9 @@ function App() {
           onPickFolder={() => {
             void handlePickFolder();
           }}
+          onCookieBrowserChange={handleCookieBrowserChange}
+          onCookieProfileChange={setCookieProfile}
+          onCookieProfileCommit={handleCookieProfileCommit}
         />
         <div className="flex w-full min-w-0 flex-col gap-2">
           {canEnqueue ? (

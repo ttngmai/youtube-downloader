@@ -7,7 +7,7 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 const USER_AGENT = "youtube-downloader/0.1.0";
-const names = ["yt-dlp", "ffmpeg", "ffprobe"];
+const names = ["yt-dlp", "ffmpeg", "ffprobe", "deno"];
 const checkOnly = process.argv.includes("--check-only");
 const force = process.argv.includes("--force");
 
@@ -59,6 +59,7 @@ async function prepareSidecars() {
 
   await prepareYtdlp(needed.includes("yt-dlp"));
   await prepareFfmpeg(needed.includes("ffmpeg") || needed.includes("ffprobe"));
+  await prepareDeno(needed.includes("deno"));
 }
 
 async function prepareYtdlp(needed) {
@@ -113,6 +114,42 @@ async function prepareFfmpeg(needed) {
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
+}
+
+async function prepareDeno(needed) {
+  if (!needed) {
+    return;
+  }
+
+  const url = denoUrl();
+  if (!url) {
+    copyFromPathOrThrow("deno");
+    return;
+  }
+
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "youtube-downloader-deno-"));
+  try {
+    const zipPath = path.join(temp, "deno.zip");
+    console.log(`deno 다운로드 중: ${url}`);
+    await downloadToFile(url, zipPath);
+    extractZip(zipPath, temp);
+    copyFoundBinary(temp, "deno", sidecarPath("deno"));
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+function denoUrl() {
+  const asset = {
+    "aarch64-apple-darwin": "deno-aarch64-apple-darwin.zip",
+    "x86_64-apple-darwin": "deno-x86_64-apple-darwin.zip",
+    "x86_64-pc-windows-msvc": "deno-x86_64-pc-windows-msvc.zip",
+    "x86_64-unknown-linux-gnu": "deno-x86_64-unknown-linux-gnu.zip",
+  }[triple];
+  if (!asset) {
+    return null;
+  }
+  return `https://github.com/denoland/deno/releases/latest/download/${asset}`;
 }
 
 function ytdlpUrl() {

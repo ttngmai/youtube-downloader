@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { fetchVideoInfo, toAppError } from "@/lib/tauri";
 import { isYouTubeUrl } from "@/lib/youtube";
-import type { AppError, AppStatus } from "@/types/download";
+import type { AppError, AppStatus, CookieSource } from "@/types/download";
 import type { VideoInfo } from "@/types/video";
 
 export function useVideoInfo() {
@@ -25,7 +25,10 @@ export function useVideoInfo() {
     }
   }
 
-  async function loadMetadata(targetUrl = url): Promise<boolean> {
+  async function loadMetadata(
+    targetUrl = url,
+    cookies?: CookieSource | null,
+  ): Promise<boolean> {
     const trimmed = targetUrl.trim();
     if (!trimmed) {
       setError({
@@ -54,7 +57,7 @@ export function useVideoInfo() {
     setVideo(null);
 
     try {
-      const info = await fetchVideoInfo(trimmed);
+      const info = await fetchVideoInfo(trimmed, cookies);
       if (requestId.current !== currentRequest) {
         return false;
       }

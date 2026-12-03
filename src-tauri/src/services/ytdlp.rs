@@ -6,8 +6,9 @@ use tauri::AppHandle;
 use tokio::process::Command;
 
 use crate::error::AppError;
-use crate::models::{VideoFormat, VideoInfo};
-use crate::services::bins;
+use crate::models::{CookieSource, VideoFormat, VideoInfo};
+use crate::services::bins::{self, JsRuntime};
+use crate::services::cookies;
 
 const METADATA_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -15,11 +16,36 @@ pub fn resolve_binary(app: &AppHandle) -> Result<PathBuf, AppError> {
     bins::resolve_ytdlp(app)
 }
 
-pub async fn fetch_metadata(binary: &Path, url: &str) -> Result<VideoInfo, AppError> {
+pub fn ensure_runtime_for_cookies(
+    cookies: Option<&CookieSource>,
+    js_runtime: Option<&JsRuntime>,
+) -> Result<(), AppError> {
+    if cookies::cookies_from_browser_arg(cookies)?.is_some() && js_runtime.is_none() {
+        return Err(AppError::js_runtime_missing());
+    }
+    Ok(())
+}
+
+pub fn append_js_runtime_args(command: &mut Command, js_runtime: Option<&JsRuntime>) {
+    if let Some(runtime) = js_runtime {
+        command.arg("--no-js-runtimes");
+        command.arg("--js-runtimes");
+        command.arg(bins::js_runtime_spec(runtime));
+    }
+}
+
+pub async fn fetch_metadata(
+    binary: &Path,
+    url: &str,
+    cookies: Option<&CookieSource>,
+    js_runtime: Option<&JsRuntime>,
+) -> Result<VideoInfo, AppError> {
     let url = url.trim();
     if !is_youtube_url(url) {
         return Err(AppError::invalid_url());
     }
+
+    ensure_runtime_for_cookies(cookies, js_runtime)?;
 
     let mut command = Command::new(binary);
     command.args([
@@ -30,9 +56,10 @@ pub async fn fetch_metadata(binary: &Path, url: &str) -> Result<VideoInfo, AppEr
         "--no-progress",
         "--encoding",
         "utf-8",
-        "--",
-        url,
     ]);
+    append_js_runtime_args(&mut command, js_runtime);
+    cookies::append_cookie_args(&mut command, cookies)?;
+    command.args(["--", url]);
     command.stdin(std::process::Stdio::null());
 
     #[cfg(windows)]
@@ -246,4 +273,3 @@ mod tests {
         }));
     }
 }
-

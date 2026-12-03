@@ -54,10 +54,7 @@ impl AppError {
     }
 
     pub fn already_downloading() -> Self {
-        Self::new(
-            "already_downloading",
-            "이미 다운로드가 진행 중입니다.",
-        )
+        Self::new("already_downloading", "이미 다운로드가 진행 중입니다.")
     }
 
     pub fn update_busy() -> Self {
@@ -83,6 +80,13 @@ impl AppError {
 
     pub fn invalid_options() -> Self {
         Self::new("invalid_options", "다운로드 옵션이 올바르지 않습니다.")
+    }
+
+    pub fn js_runtime_missing() -> Self {
+        Self::new(
+            "js_runtime",
+            "로그인된 계정으로 영상을 받으려면 JavaScript 런타임이 필요합니다. 앱에 포함된 Deno를 찾지 못했습니다.",
+        )
     }
 
     pub fn from_download_stderr(stderr: &str) -> Self {
@@ -119,16 +123,41 @@ impl AppError {
         } else if contains_any(
             &text,
             &[
-                "private video",
-                "login required",
-                "sign in to confirm",
+                "no supported javascript runtime",
+                "supported javascript runtime",
+            ],
+        ) {
+            Self::js_runtime_missing()
+        } else if text.contains("only images are available") {
+            Self::new(
+                "formats_missing",
+                "YouTube가 받을 수 있는 영상 주소를 주지 않았습니다. 로그인 계정을 쓰는 중이면 JavaScript 런타임으로 다시 해석해야 합니다.",
+            )
+        } else if is_cookie_error(&text) {
+            Self::new(
+                "cookies",
+                "브라우저 로그인 정보를 읽지 못했습니다. 브라우저가 설치되어 있는지, 프로필 이름이 맞는지 확인하세요. macOS에서는 키체인 접근을 허용해야 합니다.",
+            )
+        } else if contains_any(
+            &text,
+            &[
                 "members-only",
                 "members only",
+                "join this channel",
+                "available to members",
             ],
         ) {
             Self::new(
+                "members_only",
+                "멤버십 영상입니다. 다운로드 설정에서 해당 채널 멤버십이 있는 계정으로 로그인된 브라우저를 선택하세요.",
+            )
+        } else if contains_any(
+            &text,
+            &["private video", "login required", "sign in to confirm"],
+        ) {
+            Self::new(
                 "private_video",
-                "비공개 영상이거나 로그인이 필요한 영상입니다.",
+                "비공개 영상이거나 로그인이 필요한 영상입니다. 다운로드 설정에서 로그인된 브라우저를 선택하세요.",
             )
         } else if contains_any(
             &text,
@@ -166,7 +195,12 @@ impl AppError {
             )
         } else if contains_any(
             &text,
-            &["no space", "not enough space", "disk full", "not enough disk"],
+            &[
+                "no space",
+                "not enough space",
+                "disk full",
+                "not enough disk",
+            ],
         ) {
             Self::new("disk", "디스크 공간이 부족합니다.")
         } else if contains_any(
@@ -235,6 +269,21 @@ impl std::fmt::Display for AppError {
 
 impl std::error::Error for AppError {}
 
+fn is_cookie_error(text: &str) -> bool {
+    contains_any(
+        text,
+        &[
+            "cookies database",
+            "cookie database",
+            "failed to decrypt",
+            "failed to load cookies",
+            "could not copy chrome cookie",
+            "cookies.binarycookies",
+        ],
+    ) || (text.contains("cookie")
+        && contains_any(text, &["operation not permitted", "permission denied"]))
+}
+
 fn is_format_unavailable(text: &str) -> bool {
     contains_any(
         text,
@@ -242,7 +291,6 @@ fn is_format_unavailable(text: &str) -> bool {
             "requested format is not available",
             "requested format isn't available",
             "format is not available",
-            "only images are available",
             "requested format not available",
         ],
     )
@@ -319,7 +367,8 @@ mod tests {
 
     #[test]
     fn fragment_404_is_not_treated_as_missing_video() {
-        let error = AppError::from_download_stderr("[download] Got error: HTTP Error 404: Not Found");
+        let error =
+            AppError::from_download_stderr("[download] Got error: HTTP Error 404: Not Found");
         assert_ne!(error.code, "not_found");
         assert!(!error.message.contains("찾을 수 없습니다"));
     }
@@ -338,6 +387,42 @@ mod tests {
             "ERROR: You have requested merging of multiple formats but ffmpeg is not installed. Please install ffmpeg",
         );
         assert_eq!(error.code, "ffmpeg");
+    }
+
+    #[test]
+    fn missing_javascript_runtime_is_not_a_format_error() {
+        let error = AppError::from_ytdlp_stderr(
+            "ERROR: [youtube] abc123: No supported JavaScript runtime could be found. Only deno is enabled by default",
+        );
+        assert_eq!(error.code, "js_runtime");
+        assert!(error.message.contains("Deno"));
+    }
+
+    #[test]
+    fn image_only_responses_are_not_blamed_on_ffmpeg() {
+        let error = AppError::from_ytdlp_stderr(
+            "WARNING: [youtube] abc123: Only images are available for download. use --list-formats to see them",
+        );
+        assert_eq!(error.code, "formats_missing");
+        assert!(!error.message.contains("ffmpeg"));
+    }
+
+    #[test]
+    fn members_only_asks_for_a_browser_session() {
+        let error = AppError::from_ytdlp_stderr(
+            "ERROR: [youtube] abc123: Join this channel to get access to members-only content. Use --cookies-from-browser or --cookies for the authentication.",
+        );
+        assert_eq!(error.code, "members_only");
+        assert!(error.message.contains("브라우저"));
+    }
+
+    #[test]
+    fn cookie_database_errors_are_not_generic_download_failures() {
+        let error = AppError::from_download_stderr(
+            "ERROR: Could not copy Chrome cookie database. See  https://github.com/yt-dlp/yt-dlp/issues/10927 for how to do this manually",
+        );
+        assert_eq!(error.code, "cookies");
+        assert!(error.message.contains("키체인"));
     }
 
     #[test]

@@ -8,10 +8,9 @@ use tokio::process::Command;
 use tokio::sync::watch;
 
 use crate::error::AppError;
-use crate::models::{
-    DownloadOptions, DownloadProgress, DownloadResult, ProgressStatus,
-};
+use crate::models::{DownloadOptions, DownloadProgress, DownloadResult, ProgressStatus};
 use crate::services::bins;
+use crate::services::cookies;
 use crate::services::paths;
 use crate::services::progress::{interpret_line, LineEvent, ProgressAggregator};
 use crate::services::ytdlp;
@@ -45,14 +44,13 @@ pub async fn run_download(
         .unwrap_or("mp3")
         .trim()
         .to_ascii_lowercase();
-    let video_codec = normalize_video_codec(
-        options
-            .video_codec
-            .as_deref()
-            .unwrap_or("av1"),
-    );
+    let video_codec = normalize_video_codec(options.video_codec.as_deref().unwrap_or("av1"));
 
-    if mode == "video" && !matches!(quality.as_str(), "best" | "2160" | "1440" | "1080" | "720" | "480" | "360")
+    if mode == "video"
+        && !matches!(
+            quality.as_str(),
+            "best" | "2160" | "1440" | "1080" | "720" | "480" | "360"
+        )
     {
         return Err(AppError::invalid_options());
     }
@@ -64,6 +62,10 @@ pub async fn run_download(
     if mode == "audio" && !matches!(audio_format.as_str(), "mp3" | "m4a") {
         return Err(AppError::invalid_options());
     }
+
+    cookies::cookies_from_browser_arg(options.cookies.as_ref())?;
+    let js_runtime = bins::resolve_js_runtime(app);
+    ytdlp::ensure_runtime_for_cookies(options.cookies.as_ref(), js_runtime.as_ref())?;
 
     let output_dir = paths::resolve_output_directory(app, &options.output_directory)?;
     let ytdlp = bins::resolve_ytdlp(app)?;
@@ -96,6 +98,8 @@ pub async fn run_download(
         &output_dir,
         ffmpeg.as_deref(),
     );
+    ytdlp::append_js_runtime_args(&mut command, js_runtime.as_ref());
+    cookies::append_cookie_args(&mut command, options.cookies.as_ref())?;
     command.arg("--");
     command.arg(url);
     command.stdin(Stdio::null());
@@ -120,7 +124,11 @@ pub async fn run_download(
     let mut last_path: Option<String> = None;
     let mut last_emit = Instant::now() - Duration::from_secs(1);
     let mut last_percent = -1.0_f64;
-    let expected_files: u32 = if mode == "video" && ffmpeg.is_some() { 2 } else { 1 };
+    let expected_files: u32 = if mode == "video" && ffmpeg.is_some() {
+        2
+    } else {
+        1
+    };
     let mut aggregator = ProgressAggregator::new(expected_files);
     let mut current = DownloadProgress {
         percent: 0.0,
@@ -269,7 +277,15 @@ fn apply_download_args(
 
     if mode == "audio" {
         if ffmpeg.is_some() {
-            command.args(["-f", "ba/b", "-x", "--audio-format", audio_format, "--audio-quality", "0"]);
+            command.args([
+                "-f",
+                "ba/b",
+                "-x",
+                "--audio-format",
+                audio_format,
+                "--audio-quality",
+                "0",
+            ]);
         } else {
             command.args(["-f", "ba[ext=m4a]/bestaudio[ext=m4a]/bestaudio"]);
         }

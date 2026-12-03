@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use super::cookies::CookieSource;
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadOptions {
@@ -9,6 +11,8 @@ pub struct DownloadOptions {
     pub audio_format: Option<String>,
     pub video_codec: Option<String>,
     pub output_directory: String,
+    #[serde(default)]
+    pub cookies: Option<CookieSource>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

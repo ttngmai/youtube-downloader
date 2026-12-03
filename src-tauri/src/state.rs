@@ -46,10 +46,7 @@ impl DownloadController {
     }
 
     pub fn is_busy(&self) -> bool {
-        self.cancel
-            .lock()
-            .ok()
-            .is_some_and(|slot| slot.is_some())
+        self.cancel.lock().ok().is_some_and(|slot| slot.is_some())
     }
 
     fn end(&self) {
